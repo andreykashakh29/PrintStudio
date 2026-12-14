@@ -1,3 +1,4 @@
+import time
 """Быстрая печать, Фото, Коллажи."""
 import os, math
 from PySide6.QtCore import Qt, QRectF, QTimer, QSize
@@ -872,14 +873,23 @@ class QuickPage(Page):
         rp.add(self.gray)
         self.media_seg = paper_chips("Обычная бумага")
         rp.add(field("Тип бумаги", self.media_seg))
+        self.sep_cb = toggle("Лист-разделитель перед каждым файлом")
+        self.sep_cb.setToolTip("Отдельный лист с названием файла — удобно, когда печатаете пачку документов для разных людей")
+        self.stamp_cb = toggle("Имя файла внизу каждого листа")
+        for w_ in (self.sep_cb, self.stamp_cb):
+            rp.add(w_)
+            w_.toggled.connect(lambda *_: (self.update_sum(), self.show_preview(self.list.currentRow())))
         self.copies = spin(1, 1, 99)
         rp.add(field("Копии", self.copies))
         rp.finish()
         self.sum_lbl = label("", "Muted", wrap=True)
         rp.foot.addWidget(self.sum_lbl)
         self.print_b = button("Печать · Ctrl+P", primary=True)
-        self.print_b.clicked.connect(self.do_print)
+        self.print_b.clicked.connect(lambda *_: self.do_print())
         rp.foot.addWidget(self.print_b)
+        later = button("Отложить…", tip="Напечатать через заданное время (программа должна быть открыта)")
+        later.clicked.connect(self.ask_later)
+        rp.foot.addWidget(later)
         root.addWidget(rp)
         self.range_ed.textChanged.connect(self.update_sum)
         self.copies.valueChanged.connect(self.update_sum)
@@ -1036,7 +1046,13 @@ class QuickPage(Page):
         out = []
         paper = self.paper_cb.currentData()
         fit = self.scale.index() == 0
-        for job in self.ordered():
+        jobs_ = self.ordered()
+        total = len(jobs_)
+        for k, job in enumerate(jobs_, 1):
+            start = len(out)
+            if job["kind"] in ("pdf", "img", "txt") and self.sep_cb.isChecked():
+                out.append(self._sep_renderer(os.path.basename(job["path"]), k, total, paper))
+            start = len(out)
             if job["kind"] == "pdf":
                 for idx in core.parse_ranges(self.range_ed.text(), job["pages"]):
                     out.append(self._pdf_renderer(job["doc"], idx, paper, fit))
@@ -1045,7 +1061,54 @@ class QuickPage(Page):
             elif job["kind"] == "txt":
                 n, r = core.text_to_sheets(job["text"], paper)
                 out.extend([(lambda i, dpi, r=r, j=j: r(j, dpi)) for j in range(n)])
+            if self.stamp_cb.isChecked() and job["kind"] in ("pdf", "img", "txt"):
+                for pos in range(start, len(out)):
+                    out[pos] = self._stamped(out[pos], os.path.basename(job["path"]))
         return out
+
+    @staticmethod
+    def _sep_renderer(name, k, total, paper):
+        def r(_i, dpi):
+            from PySide6.QtGui import QFont, QColor, QPen
+            sheet = core.new_sheet(paper, False, dpi)
+            p = QPainter(sheet)
+            p.setRenderHint(QPainter.Antialiasing)
+            w, h = sheet.width(), sheet.height()
+            m = core.mm2px(20, dpi)
+            p.setPen(QPen(QColor("#9aa0aa"), max(2, dpi // 75)))
+            p.drawLine(int(m), int(h * 0.36), int(w - m), int(h * 0.36))
+            f = QFont("Arial")
+            f.setBold(True)
+            f.setPixelSize(int(dpi / 72 * 30))
+            p.setFont(f)
+            p.setPen(QColor("#22262e"))
+            p.drawText(QRectF(m, h * 0.38, w - 2 * m, h * 0.3), Qt.AlignHCenter | Qt.AlignTop | Qt.TextWordWrap, name)
+            f.setBold(False)
+            f.setPixelSize(int(dpi / 72 * 14))
+            p.setFont(f)
+            p.setPen(QColor("#6b7280"))
+            p.drawText(QRectF(m, h * 0.30, w - 2 * m, h * 0.05), Qt.AlignHCenter | Qt.AlignBottom,
+                       f"Документ {k} из {total} · {time.strftime('%d.%m.%Y')}")
+            p.end()
+            return sheet
+        return r
+
+    @staticmethod
+    def _stamped(render, name):
+        def r(i, dpi):
+            from PySide6.QtGui import QFont, QColor
+            sheet = render(i, dpi)
+            p = QPainter(sheet)
+            f = QFont("Arial")
+            f.setPixelSize(max(8, int(dpi / 72 * 8)))
+            p.setFont(f)
+            p.setPen(QColor("#8a8f98"))
+            m = core.mm2px(6, dpi)
+            p.drawText(QRectF(m, sheet.height() - m * 1.6, sheet.width() - 2 * m, m),
+                       Qt.AlignHCenter | Qt.AlignVCenter, name)
+            p.end()
+            return sheet
+        return r
 
     @staticmethod
     def _pdf_renderer(doc, idx, paper, fit):
@@ -1127,7 +1190,31 @@ class QuickPage(Page):
         self.sum_lbl.setText(txt)
         self.print_b.setEnabled(bool(jobs))
 
-    def do_print(self):
+    def ask_later(self):
+        from PySide6.QtWidgets import QInputDialog
+        if not self.ordered():
+            return
+        opts_ = ["через 5 минут", "через 30 минут", "через 1 час", "через 3 часа", "в указанное время…"]
+        v, ok = QInputDialog.getItem(self, "Отложить печать", "Когда напечатать?", opts_, 1, False)
+        if not ok:
+            return
+        mins = {0: 5, 1: 30, 2: 60, 3: 180}.get(opts_.index(v))
+        if mins is None:
+            t, ok = QInputDialog.getText(self, "Время печати", "Время (ЧЧ:ММ, 24 часа):", text=time.strftime("%H:%M"))
+            try:
+                hh, mm = [int(x) for x in t.strip().split(":")]
+                now = time.localtime()
+                mins = ((hh * 60 + mm) - (now.tm_hour * 60 + now.tm_min)) % 1440 or 1440
+            except Exception:
+                warn(self, "Не понял время. Формат: 14:30")
+                return
+            if not ok:
+                return
+        self.do_print(mins)
+
+    def do_print(self, delay=0):
+        if not isinstance(delay, (int, float)) or isinstance(delay, bool):
+            delay = 0
         jobs = self.ordered()
         if not jobs:
             return
@@ -1149,18 +1236,29 @@ class QuickPage(Page):
                                  media=paper_chip_media(self.media_seg))
         if single and (self.range_ed.text().strip() or self.scale.index() != 0):
             opts.source = None
-        ok = True
-        if sheets:
-            dlg = progress_dialog(self, "Печать…", len(sheets))
-            ok = core.print_pages(len(sheets), lambda i, dpi: sheets[i](i, dpi), opts, self,
-                                  progress=lambda a, b: dlg.setValue(a))
-            dlg.close()
-        for j in jobs:
-            if j["kind"] == "shell":
-                try:
-                    if not core.shell_print(j["path"]):
-                        warn(self, "Печать через программу доступна только в Windows.")
-                except Exception:
-                    warn(self, f"Не удалось напечатать {os.path.basename(j['path'])}: нет программы для этого типа файлов.")
-        if ok:
-            info(self, "Задание отправлено на принтер.")
+        def go():
+            ok = True
+            if sheets:
+                dlg = progress_dialog(self, "Печать…", len(sheets))
+                ok = core.print_pages(len(sheets), lambda i, dpi: sheets[i](i, dpi), opts, self,
+                                      progress=lambda a, b: dlg.setValue(a))
+                dlg.close()
+            for j in jobs:
+                if j["kind"] == "shell":
+                    try:
+                        if not core.shell_print(j["path"]):
+                            warn(self, "Печать через программу доступна только в Windows.")
+                    except Exception:
+                        warn(self, f"Не удалось напечатать {os.path.basename(j['path'])}: нет программы для этого типа файлов.")
+            if ok:
+                info(self, "Задание отправлено на принтер.")
+        if delay:
+            from PySide6.QtCore import QTimer as _T
+            _T.singleShot(int(delay * 60000), go)
+            at = time.strftime("%H:%M", time.localtime(time.time() + delay * 60))
+            w = self.window()
+            if hasattr(w, "statusBar_msg"):
+                w.statusBar_msg(f"Печать отложена до {at} — не закрывайте программу")
+            info(self, f"Напечатаю в {at}. Программа должна оставаться открытой (можно свернуть в трей).")
+            return
+        go()

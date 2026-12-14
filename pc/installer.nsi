@@ -8,10 +8,10 @@ RequestExecutionLevel user
 SetCompressor /SOLID lzma
 SetCompressorDictSize 64
 BrandingText "PrintStudio для Canon PIXMA G3470"
-VIProductVersion "8.4.0.0"
+VIProductVersion "8.5.0.0"
 VIAddVersionKey "ProductName" "PrintStudio"
 VIAddVersionKey "FileDescription" "Установка PrintStudio"
-VIAddVersionKey "FileVersion" "8.4"
+VIAddVersionKey "FileVersion" "8.5"
 VIAddVersionKey "LegalCopyright" "PrintStudio"
 !define MUI_ICON "launcher\ps.ico"
 !define MUI_UNICON "launcher\ps.ico"
@@ -41,7 +41,7 @@ Section "PrintStudio"
   WriteRegStr HKCU "Software\PrintStudio" "InstallDir" "$INSTDIR"
   !define UK "Software\Microsoft\Windows\CurrentVersion\Uninstall\PrintStudio"
   WriteRegStr HKCU "${UK}" "DisplayName" "PrintStudio 7"
-  WriteRegStr HKCU "${UK}" "DisplayVersion" "8.4"
+  WriteRegStr HKCU "${UK}" "DisplayVersion" "8.5"
   WriteRegStr HKCU "${UK}" "Publisher" "PrintStudio"
   WriteRegStr HKCU "${UK}" "DisplayIcon" "$INSTDIR\ps.ico"
   WriteRegStr HKCU "${UK}" "UninstallString" '"$INSTDIR\uninstall.exe"'
