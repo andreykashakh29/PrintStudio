@@ -248,7 +248,9 @@ class HomePage(Page):
                  ("queue", "Очередь печати", "", "queue",
                   [("Открыть очередь", A["queue"]), ("Архив", A["archive"])]),
                  ("archive", "Архив", "Поиск по всем распечаткам и сканам", "archive",
-                  [("Открыть архив", A["archive"]), ("Очередь", A["queue"])])]
+                  [("Открыть архив", A["archive"]), ("Очередь", A["queue"])]),
+                 ("mail", "Конверты и этикетки", "Адрес, наклейки на лист A4", "labels",
+                  [("Открыть", A["labels"])])]
         self.tiles = {}
         for n, (ic, t, sub, key, back) in enumerate(tiles):
             tl = fx.AnimTile(ic, t, sub, back)

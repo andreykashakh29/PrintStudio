@@ -16,7 +16,7 @@ COLORS = {
     "draw": "#F08A24", "ai": "#9B5CFF", "remote": "#21A9E1", "phone": "#2DBE7E", "archive": "#C0873C",
     "queue": "#FF7A45", "printer": "#5A6B85", "settings": "#7A8597", "clip": "#F2B01E", "web": "#1FA3C7",
     "tools": "#7D8AA0", "search": "#4C7DFF", "star": "#F5B400", "leaf": "#2FB35A", "open": "#F2A93B",
-    "save": "#3D8BFF", "trash": "#E5484D", "add": "#2DBE7E",
+    "save": "#3D8BFF", "mail": "#E8683A", "trash": "#E5484D", "add": "#2DBE7E",
 }
 
 

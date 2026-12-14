@@ -166,6 +166,7 @@ class MainWindow(QMainWindow):
             "ocr": lambda: self.go("ai"), "queue": lambda: self.open_archive(0),
             "archive": lambda: self.open_archive(1), "open_files": self.route_files,
             "reprint_last": lambda: self.reprint_last(),
+            "labels": lambda: self.open_labels(),
             "preset": self.apply_preset, "reprint": lambda it: reprint(it, self, self.route_files),
         }
         self.stack = QStackedWidget()
@@ -432,6 +433,8 @@ class MainWindow(QMainWindow):
              lambda: (self.go("printer"), self.page["printer"].report_csv())),
             ("Сохранить настройки в файл", "резервная копия", "резервная копия настройки бэкап экспорт",
              lambda: (self.go("settings"), self.page["settings"].backup_save())),
+            ("Конверты и этикетки", "адрес, наклейки на лист A4", "конверт этикетка наклейка адрес стикер",
+             lambda: self.open_labels()),
             ("Назад по разделам", "Alt+←", "назад история", lambda: self.nav_back()),
             ("Открыть файлы…", "Ctrl+O", "открыть файл", self.open_current),
             ("Редактировать PDF", "текст, подпись, таблица", "редактор подпись править", lambda: self.go("edit")),
@@ -618,6 +621,10 @@ class MainWindow(QMainWindow):
             k = p.p_kind.findData(tpl)
             if k >= 0:
                 p.p_kind.setCurrentIndex(k)
+
+    def open_labels(self):
+        from .labels import LabelsDialog
+        LabelsDialog(self).exec()
 
     def print_clipboard(self):
         self.showNormal() if self.isMinimized() else None
