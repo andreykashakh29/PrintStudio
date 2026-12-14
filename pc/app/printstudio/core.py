@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QMessageBox, QApplication
 
 IS_WIN = sys.platform.startswith("win")
 APP_NAME = "PrintStudio"
-APP_VERSION = "8.3"
+APP_VERSION = "8.4"
 
 # ----------------------------------------------------------------- пути и настройки
 def data_dir():
@@ -36,6 +36,10 @@ DEFAULTS = {
     "confirm_sheets": 20,        # спрашивать подтверждение, если листов больше (0 — не спрашивать)
     "win_geom": "",              # размер и положение окна
     "sheet_cost": 0,             # цена одного листа для отчёта о расходах
+    "ui_scale": 1.0,             # размер интерфейса
+    "auto_theme": False,         # тёмная тема вечером, светлая днём
+    "restore_page": False,       # открывать на последнем разделе
+    "last_page": "home",
     "effects": True,             # 3D-анимации плиток, переходы страниц
     "icons3d": True,             # объёмные иконки
     "bg_anim": True,             # живой фон на главной
@@ -82,6 +86,16 @@ class Settings:
         if not self.data.get("v79"):        # 7.9: приложение на телефоне — сервер всегда включён
             self.data["v79"] = True
             self.data["phone_always"] = True
+        if not self.data.get("v84"):        # 8.4: уважать системную настройку «отключить анимации»
+            self.data["v84"] = True
+            try:
+                if os.name == "nt":
+                    import ctypes
+                    on = ctypes.c_int(1)
+                    if ctypes.windll.user32.SystemParametersInfoW(0x1042, 0, ctypes.byref(on), 0) and not on.value:
+                        self.data["effects"] = False
+            except Exception:
+                pass
         if not self.data.get("v80"):        # 8.0: темы со своим акцентом
             self.data["v80"] = True
             if self.data.get("accent") == "#2F6FED":
@@ -225,6 +239,12 @@ def build_qss():
     QLabel {{ background: transparent; }}
     QLabel#Title {{ font-size: 15pt; font-weight: 700; }}
     QLabel#Hero {{ font-size: 22pt; font-weight: 700; }}
+    QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus {{ border: 1px solid {p['accent']}; }}
+    QComboBox:hover, QLineEdit:hover, QSpinBox:hover, QDoubleSpinBox:hover {{ border-color: {p['border2']}; }}
+    QPushButton:focus {{ border: 1px solid {p['accent']}; }}
+    QListWidget::item:hover:!selected {{ background: {p['panel2']}; }}
+    QTabBar::tab:hover:!selected {{ color: {p['text']}; }}
+    QCheckBox:focus {{ color: {p['seltext']}; }}
     QLabel#H2 {{ font-size: 11pt; font-weight: 700; }}
     QLabel#Muted {{ color: {p['text2']}; }}
     QLabel#Brand {{ font-size: 12pt; font-weight: 700; }}
@@ -681,6 +701,11 @@ def print_pages(count, render, opts, parent=None, progress=None):
     if skipped:
         st["eco_saved"] = st.get("eco_saved", 0) + skipped * max(1, opts.copies)
     settings().save()
+    try:
+        from . import fx
+        fx.play("done")
+    except Exception:
+        pass
     return True
 
 

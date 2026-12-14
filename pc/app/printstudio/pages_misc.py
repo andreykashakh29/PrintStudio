@@ -418,6 +418,8 @@ class PrinterPage(Page):
             ("Очередь печати", "Посмотреть и отменить задания", lambda: self.printui("/o")),
             ("Свойства принтера", "Порт, общий доступ, драйвер", lambda: self.printui("/p")),
         ]
+        items.append(("Веб-страница принтера", "Сетевая панель Canon: уровень чернил, обновления, сеть",
+                      self.open_printer_web))
         for name, tip, fn in items:
             b = button(name)
             b.setToolTip(tip)
@@ -525,6 +527,16 @@ class PrinterPage(Page):
                             {"print": "печать", "scan": "скан", "save": "сохранено"}.get(it.get("kind"), it.get("kind")),
                             pg, cp, pg * cp, round(pg * cp * price, 2) if it.get("kind") == "print" and price else ""])
 
+    def open_printer_web(self):
+        from . import inklevel
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+        host = (core.settings().get("printer_ip") or "").strip() or inklevel.state().get("host") or ""
+        if not host:
+            info(self, "Адрес принтера пока неизвестен. Нажмите «Обновить» рядом с уровнем чернил или впишите IP.")
+            return
+        QDesktopServices.openUrl(QUrl(f"http://{host}/"))
+
     def ink_refresh(self):
         from . import inklevel
         core.settings()["printer_ip"] = self.ink_ip.text().strip()
@@ -628,6 +640,27 @@ class SettingsPage(Page):
         own.clicked.connect(self.accent_custom)
         sw.append(own)
         root.addWidget(hbox(label("Акцент:"), *sw, None))
+        from . import extras
+        sc_names = [n for n, _ in extras.SCALES]
+        cur = float(s.get("ui_scale", 1.0))
+        self.scale_seg = Seg(sc_names, min(range(len(extras.SCALES)), key=lambda i: abs(extras.SCALES[i][1] - cur)))
+        self.scale_seg.changed.connect(self.scale_changed)
+        root.addWidget(hbox(label("Размер интерфейса:"), self.scale_seg, None))
+        self.auto_theme = toggle("Автотема: тёмная вечером и ночью (с 20:00 до 7:00), светлая днём", s.get("auto_theme", False))
+        self.auto_theme.toggled.connect(lambda v: (core.settings().__setitem__("auto_theme", v), core.settings().save()))
+        self.restore_page = toggle("Открывать на том разделе, где закончили", s.get("restore_page", False))
+        self.restore_page.toggled.connect(lambda v: (core.settings().__setitem__("restore_page", v), core.settings().save()))
+        root.addWidget(self.auto_theme)
+        root.addWidget(self.restore_page)
+        helpb = button("Справка и горячие клавиши (F1)", icon_name="star")
+        helpb.clicked.connect(lambda: extras.HelpDialog(self).exec())
+        datab = button("Папка данных", icon_name="open", tip="Настройки, архив, журнал ошибок")
+        datab.clicked.connect(lambda: extras.open_folder(core.data_dir()))
+        logb = button("Журнал ошибок", tip="Файл, который стоит прислать, если что-то работает неправильно")
+        logb.clicked.connect(self.open_log)
+        resetb = button("Сбросить вид", tip="Тема, акцент, размер и эффекты вернутся к начальным")
+        resetb.clicked.connect(self.reset_look)
+        root.addWidget(hbox(helpb, datab, logb, resetb, None))
         self.fx_effects = toggle("3D-анимации: подъём, наклон, переворот плиток, переходы страниц",
                                  s.get("effects", True), "Выключите на слабом компьютере")
         self.fx_icons = toggle("Объёмные иконки", s.get("icons3d", True))
@@ -777,6 +810,33 @@ class SettingsPage(Page):
         core.settings()["hidden_pages"] = h
         core.settings().save()
         apply()
+
+    def scale_changed(self, i):
+        from . import extras
+        core.settings()["ui_scale"] = extras.SCALES[i][1]
+        core.settings().save()
+        extras.apply_scale()
+
+    def open_log(self):
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+        fn = os.path.join(core.data_dir(), "error.log")
+        if not os.path.exists(fn):
+            info(self, "Журнал пуст — ошибок не было.")
+        else:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(fn))
+
+    def reset_look(self):
+        if not ask(self, "Вернуть тему, акцент, размер интерфейса и эффекты к начальным значениям?"):
+            return
+        for k in ("theme", "accent", "ui_scale", "effects", "icons3d", "bg_anim", "sounds", "auto_theme"):
+            core.settings()[k] = core.DEFAULTS[k]
+        core.settings().save()
+        from . import extras
+        extras.apply_scale()
+        if self.apply_theme:
+            self.apply_theme()
+        info(self, "Вид сброшен.")
 
     SECRET = ("ai_keys", "ink_dev", "win_geom", "phone_token", "phone_pairs", "tokens")
 

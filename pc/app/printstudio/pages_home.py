@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QWidget, QHBoxLayout, QVBoxLayout, QGridLayout, Q
 
 from . import core, jobs
 from .widgets import (label, hbox, vbox, button, Seg, field, toggle, spin, combo, SheetPreview, info, warn, ask,
-                      scroll, open_files, ALL_FILTER, progress_dialog, snapshot, crossfade)
+                      scroll, open_files, save_file, ALL_FILTER, progress_dialog, snapshot, crossfade)
 from .pages_photo import Page
 from . import fx
 
@@ -215,6 +215,11 @@ class HomePage(Page):
                           "Фото не меняются. В разделе «Документы» можно выключить для отдельного задания.")
         self.eco.toggled.connect(lambda v: core.settings().__setitem__("eco", v))
         sl.addWidget(self.eco)
+        self.today = label("", "H2")
+        sl.addWidget(vbox(label("Сегодня", "Muted"), self.today, spacing=2))
+        rep = button("Повторить", icon_name="rotate", tip="Напечатать последнее ещё раз · Ctrl+R")
+        rep.clicked.connect(lambda: self.actions["reprint_last"]())
+        sl.addWidget(rep)
         top.addWidget(self.status)
         root.addLayout(top)
 
@@ -247,8 +252,9 @@ class HomePage(Page):
         self.tiles = {}
         for n, (ic, t, sub, key, back) in enumerate(tiles):
             tl = fx.AnimTile(ic, t, sub, back)
+            tl.num = n + 1
             tl.clicked.connect(lambda k=key: self.actions[k]())
-            tl.setToolTip("Правая кнопка или «⋯» — быстрые действия")
+            tl.setToolTip(f"Клавиша {n + 1} — открыть · правая кнопка или «⋯» — быстрые действия")
             grid.addWidget(tl, n // 3, n % 3)
             self.tiles[key] = tl
         gw = QWidget()
@@ -342,6 +348,10 @@ class HomePage(Page):
         self.qinfo.setText(f"{nq} " + ("задание" if nq % 10 == 1 and nq % 100 != 11 else
                                        "задания" if 2 <= nq % 10 <= 4 and not 12 <= nq % 100 <= 14 else "заданий"))
         self.ink.update()
+        t0 = time.mktime(time.localtime()[:3] + (0, 0, 0, 0, 0, -1))
+        n_today = sum(int(it.get("pages") or 0) * max(1, int(it.get("copies") or 1))
+                      for it in jobs.archive_items() if it.get("kind") == "print" and it.get("time", 0) >= t0)
+        self.today.setText(f"{n_today} стр.")
         self.tiles["queue"].sub = f"Заданий: {nq}" + (" — нажмите, чтобы напечатать" if nq else " · пусто")
         self.tiles["queue"].update()
         self.recent.clear()
@@ -446,6 +456,12 @@ class ArchivePage(Page):
         dn.clicked.connect(lambda: self._q_move(1))
         rm = button("Убрать", icon_name="trash")
         rm.clicked.connect(self._q_remove)
+        clq = button("Очистить", tip="Убрать из очереди все задания")
+        clq.clicked.connect(self._q_clear)
+        from PySide6.QtGui import QShortcut, QKeySequence
+        dq = QShortcut(QKeySequence(Qt.Key_Delete), self.qlist)
+        dq.setContext(Qt.WidgetShortcut)
+        dq.activated.connect(self._q_remove)
         self.qcopies = spin(1, 1, 99)
         self.qcopies.setMinimumWidth(70)
         self.qcopies.valueChanged.connect(self._q_copies)
@@ -454,7 +470,7 @@ class ArchivePage(Page):
         sel.clicked.connect(lambda: self._q_print(True))
         allb = button("Печатать всё", primary=True, icon_name="printer")
         allb.clicked.connect(lambda: self._q_print(False))
-        ql.addWidget(hbox(up, dn, rm, label("Копии:"), self.qcopies, None, self.qsum, sel, allb))
+        ql.addWidget(hbox(up, dn, rm, clq, label("Копии:"), self.qcopies, None, self.qsum, sel, allb))
         self.stack.addWidget(q)
 
         # ---- архив
@@ -468,7 +484,9 @@ class ArchivePage(Page):
         self.search.textChanged.connect(lambda: self._t.start(250))
         self.kind = combo([("", "Всё"), ("print", "Печать"), ("scan", "Сканы")], "")
         self.kind.currentIndexChanged.connect(self.fill_archive)
-        left.addWidget(hbox(self.search, self.kind))
+        self.period = combo([(0, "За всё время"), (1, "Сегодня"), (7, "7 дней"), (30, "30 дней")], 0)
+        self.period.currentIndexChanged.connect(self.fill_archive)
+        left.addWidget(hbox(self.search, self.kind, self.period))
         self.alist = QListWidget()
         self.alist.setViewMode(QListWidget.IconMode)
         self.alist.setIconSize(QSize(110, 110))
@@ -501,6 +519,15 @@ class ArchivePage(Page):
         de.clicked.connect(self._a_delete)
         right.addWidget(rp)
         right.addWidget(hbox(op, fo, None, de))
+        ez = button("Выбранное в ZIP…", icon_name="save", tip="Собрать копии выбранных записей в один архив")
+        ez.clicked.connect(self._a_zip)
+        co = button("Очистить старше…", tip="Удалить из архива записи старше выбранного срока")
+        co.clicked.connect(self._a_clean_old)
+        right.addWidget(hbox(ez, co, None))
+        from PySide6.QtGui import QShortcut, QKeySequence
+        ds = QShortcut(QKeySequence(Qt.Key_Delete), self.alist)
+        ds.setContext(Qt.WidgetShortcut)
+        ds.activated.connect(self._a_delete)
         self.arch_on = toggle("Сохранять копии распечаток в архив", core.settings().get("archive_on", True))
         self.arch_on.toggled.connect(lambda v: core.settings().__setitem__("archive_on", v))
         right.addWidget(self.arch_on)
@@ -581,6 +608,12 @@ class ArchivePage(Page):
         for jid in self._q_ids():
             jobs.queue_remove(jid)
 
+    def _q_clear(self):
+        ids = [j["id"] for j in jobs.queue()]
+        if ids and ask(self, f"Убрать из очереди все задания ({len(ids)})?"):
+            for jid in ids:
+                jobs.queue_remove(jid)
+
     def _q_copies(self, v):
         for jid in self._q_ids():
             jobs.queue_set_copies(jid, v)
@@ -600,6 +633,10 @@ class ArchivePage(Page):
     # ---- архив
     def fill_archive(self, *a):
         items = jobs.archive_search(self.search.text(), self.kind.currentData() or None)
+        days = self.period.currentData() or 0
+        if days:
+            t0 = time.mktime(time.localtime()[:3] + (0, 0, 0, 0, 0, -1)) - (days - 1) * 86400
+            items = [it for it in items if it.get("time", 0) >= t0]
         self.alist.clear()
         for it in items[:300]:
             f = jobs.archive_file(it)
@@ -665,6 +702,40 @@ class ArchivePage(Page):
     def _a_delete(self):
         ids = [w.data(Qt.UserRole)["id"] for w in self.alist.selectedItems()]
         if ids and ask(self, f"Удалить из архива записей: {len(ids)}?\nВаши исходные файлы не удаляются."):
+            jobs.archive_delete(ids)
+            self.fill_archive()
+
+    def _a_zip(self):
+        import zipfile
+        sel = [w.data(Qt.UserRole) for w in self.alist.selectedItems()] or ([self._cur()] if self._cur() else [])
+        files = [(it, jobs.archive_file(it)) for it in sel]
+        files = [(it, f) for it, f in files if f and os.path.exists(f)]
+        if not files:
+            info(self, "Выберите записи, у которых есть сохранённая копия.")
+            return
+        fn = save_file(self, "Архив ZIP", f"Печать_{time.strftime('%Y-%m-%d')}.zip", "ZIP (*.zip)")
+        if not fn:
+            return
+        with zipfile.ZipFile(fn, "w", zipfile.ZIP_DEFLATED) as z:
+            used = set()
+            for it, f in files:
+                base = f"{time.strftime('%Y-%m-%d_%H%M', time.localtime(it['time']))}_{os.path.basename(f)}"
+                while base in used:
+                    base = "_" + base
+                used.add(base)
+                z.write(f, base)
+        info(self, f"Сохранено файлов: {len(files)}.")
+
+    def _a_clean_old(self):
+        from PySide6.QtWidgets import QInputDialog
+        d, ok = QInputDialog.getInt(self, core.APP_NAME, "Удалить записи старше (дней):", 90, 7, 3650)
+        if not ok:
+            return
+        t0 = time.time() - d * 86400
+        ids = [it["id"] for it in jobs.archive_items() if it.get("time", 0) < t0]
+        if not ids:
+            info(self, "Старых записей нет.")
+        elif ask(self, f"Удалить из архива записей: {len(ids)}? Исходные файлы не затрагиваются."):
             jobs.archive_delete(ids)
             self.fill_archive()
 

@@ -202,7 +202,16 @@ class PhotoPage(Page):
         add.clicked.connect(self.add_dialog)
         rm = button("", icon_name="trash", tip="Убрать выбранные")
         rm.clicked.connect(self.remove_sel)
-        ll.addWidget(hbox(add, rm))
+        srt = button("", icon_name="up", tip="Порядок фотографий")
+        from PySide6.QtWidgets import QMenu
+        sm = QMenu(srt)
+        sm.addAction("По имени файла", lambda: self.sort_photos("name"))
+        sm.addAction("По дате: старые первыми", lambda: self.sort_photos("old"))
+        sm.addAction("По дате: новые первыми", lambda: self.sort_photos("new"))
+        sm.addAction("Перемешать", lambda: self.sort_photos("shuffle"))
+        sm.addAction("Развернуть порядок", lambda: self.sort_photos("rev"))
+        srt.setMenu(sm)
+        ll.addWidget(hbox(add, srt, rm))
         root.addWidget(left)
 
         mid = QVBoxLayout()
@@ -308,6 +317,32 @@ class PhotoPage(Page):
             self.list.setCurrentRow(0)
         self.refresh()
         return True
+
+    def sort_photos(self, how):
+        import random
+        from . import batch
+        items = [self.list.takeItem(0) for _ in range(self.list.count())]
+        if not items:
+            return
+
+        def pth(it):
+            return self.photos[it.data(Qt.UserRole)].get("path") or ""
+
+        def mt(it):
+            try:
+                return os.path.getmtime(pth(it))
+            except OSError:
+                return 0
+        if how == "rev":
+            items.reverse()
+        elif how == "shuffle":
+            random.shuffle(items)
+        else:
+            items.sort(key={"name": lambda it: batch._natural(os.path.basename(pth(it))),
+                            "old": mt, "new": lambda it: -mt(it)}[how])
+        for it in items:
+            self.list.addItem(it)
+        self.refresh()
 
     def remove_sel(self):
         rows = sorted({self.list.row(i) for i in self.list.selectedItems()}, reverse=True)
@@ -794,11 +829,28 @@ class QuickPage(Page):
         rm.clicked.connect(self.remove_sel)
         clr = button("Очистить")
         clr.clicked.connect(self.clear)
+        self.order_b = button("Порядок", icon_name="up", tip="Расставить файлы по имени, номеру или дате")
+        from PySide6.QtWidgets import QMenu
+        om = QMenu(self.order_b)
+        om.addAction("По имени (1, 2, 10)", lambda: self.sort_by("name"))
+        om.addAction("Сначала старые", lambda: self.sort_by("old"))
+        om.addAction("Сначала новые", lambda: self.sort_by("new"))
+        om.addAction("Сначала маленькие", lambda: self.sort_by("small"))
+        om.addSeparator()
+        om.addAction("Развернуть порядок", lambda: self.sort_by("rev"))
+        self.order_b.setMenu(om)
+        self.list.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        self.list.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.list.customContextMenuRequested.connect(self.item_menu)
+        from PySide6.QtGui import QShortcut, QKeySequence
+        d = QShortcut(QKeySequence(Qt.Key_Delete), self.list)
+        d.setContext(Qt.WidgetShortcut)
+        d.activated.connect(self.remove_sel)
         addf = button("Папку…", icon_name="open", tip="Добавить все файлы из папки (по порядку номеров в именах)")
         addf.clicked.connect(self.add_folder)
         addz = button("ZIP…", tip="Распаковать архив и добавить его файлы")
         addz.clicked.connect(self.add_zip)
-        mid.addWidget(hbox(add, addf, addz, rm, clr, None))
+        mid.addWidget(hbox(add, addf, addz, self.order_b, rm, clr, None))
         self.preview = SheetPreview()
         self.preview.setMinimumHeight(260)
         mid.addWidget(self.preview, 3)
@@ -834,6 +886,68 @@ class QuickPage(Page):
         self.paper_cb.currentIndexChanged.connect(lambda: self.show_preview(self.list.currentRow()))
         self.scale.changed.connect(lambda *_: self.show_preview(self.list.currentRow()))
         self.gray.toggled.connect(lambda *_: self.show_preview(self.list.currentRow()))
+        self.update_sum()
+
+    def _job_path(self, it):
+        j = self.jobs[it.data(Qt.UserRole)]
+        return j.get("orig") or j.get("path") or ""
+
+    def sort_by(self, how):
+        items = [self.list.takeItem(0) for _ in range(self.list.count())]
+        if not items:
+            return
+        from . import batch
+
+        def size(p):
+            try:
+                return os.path.getsize(p)
+            except OSError:
+                return 0
+
+        def mtime(p):
+            try:
+                return os.path.getmtime(p)
+            except OSError:
+                return 0
+        if how == "rev":
+            items.reverse()
+        else:
+            key = {"name": lambda it: batch._natural(os.path.basename(self._job_path(it))),
+                   "old": lambda it: mtime(self._job_path(it)),
+                   "new": lambda it: -mtime(self._job_path(it)),
+                   "small": lambda it: size(self._job_path(it))}[how]
+            items.sort(key=key)
+        for it in items:
+            self.list.addItem(it)
+        self.list.setCurrentRow(0)
+        self.update_sum()
+
+    def item_menu(self, pos):
+        from PySide6.QtWidgets import QMenu
+        it = self.list.itemAt(pos)
+        if it is None:
+            return
+        m = QMenu(self)
+        m.addAction("Показать в папке", lambda: self.reveal(self._job_path(it)))
+        m.addAction("Дубликат (напечатать дважды)", lambda: self.duplicate(it))
+        m.addAction("Убрать", lambda: (self.list.setCurrentItem(it), self.remove_sel()))
+        m.exec(self.list.viewport().mapToGlobal(pos))
+
+    def reveal(self, path):
+        import subprocess, sys
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+        if path and os.path.exists(path) and sys.platform == "win32":
+            subprocess.Popen(["explorer", "/select,", os.path.normpath(path)])
+        elif path:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.dirname(path)))
+
+    def duplicate(self, it):
+        j = dict(self.jobs[it.data(Qt.UserRole)])
+        self.jobs.append(j)
+        n = QListWidgetItem(it.icon(), it.text())
+        n.setData(Qt.UserRole, len(self.jobs) - 1)
+        self.list.insertItem(self.list.row(it) + 1, n)
         self.update_sum()
 
     def add_folder(self):

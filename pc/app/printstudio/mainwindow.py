@@ -15,7 +15,7 @@ from .pages_study import StudyPage
 from .pages_art import ArtPage
 from .pages_remote import RemotePage
 from .pages_misc import AIPage, PrinterPage, SettingsPage, InkWidget
-from . import fx, icons3d
+from . import fx, icons3d, extras
 from .pages_draw import DrawPage
 from .pages_home import HomePage, ArchivePage, CommandPalette, ClipboardDialog, reprint
 
@@ -165,6 +165,7 @@ class MainWindow(QMainWindow):
             "phone": self.open_phone, "clipboard": self.print_clipboard,
             "ocr": lambda: self.go("ai"), "queue": lambda: self.open_archive(0),
             "archive": lambda: self.open_archive(1), "open_files": self.route_files,
+            "reprint_last": lambda: self.reprint_last(),
             "preset": self.apply_preset, "reprint": lambda it: reprint(it, self, self.route_files),
         }
         self.stack = QStackedWidget()
@@ -268,6 +269,12 @@ class MainWindow(QMainWindow):
         old = snapshot(self.stack) if changed and self.stack.isVisible() else None
         self.stack.setCurrentIndex(i)
         self.nav_group.button(i).setChecked(True)
+        try:
+            self.hist_record(KEYS[i])
+            self.setWindowTitle(f"{core.APP_NAME} — {dict(NAV)[KEYS[i]]}")
+            core.settings()["last_page"] = KEYS[i]
+        except Exception:
+            pass
         self.nav_ind.move_to(self.nav_group.button(i), animate=changed)
         page = self.pages[i]
         self.title_lbl.setText(page.title)
@@ -345,6 +352,11 @@ class MainWindow(QMainWindow):
         n = len(jobs.queue())
         self.nav_buttons["archive"].setText("  Очередь и архив" + (f"  ({n})" if n else ""))
         self.queue_b.setText("  В очередь" + (f" · {n}" if n else ""))
+        try:
+            if self.tray:
+                self.tray.setToolTip(f"{core.APP_NAME} — " + (f"в очереди заданий: {n}" if n else "очередь пуста"))
+        except Exception:
+            pass
 
     def preset_menu(self):
         key = self.current_key()
@@ -409,6 +421,18 @@ class MainWindow(QMainWindow):
                       self.page["home"].refresh(),
                       self.statusBar().showMessage("Экономия: " + ("вкл" if core.settings()["eco"] else "выкл"), 3000))),
             ("Тёмная / светлая тема", "", "тема ночь цвет", self.toggle_theme),
+            ("Повторить последнюю печать", "Ctrl+R", "повтор снова ещё раз последнее", lambda: self.reprint_last()),
+            ("Справка и горячие клавиши", "F1", "справка помощь клавиши горячие",
+             lambda: extras.HelpDialog(self).exec()),
+            ("Открыть папку данных", "настройки, журнал", "папка данные журнал лог",
+             lambda: extras.open_folder(core.data_dir())),
+            ("Печать папки или ZIP-архива", "быстрая печать", "папка архив zip пакет",
+             lambda: (self.go("quick"), self.page["quick"].add_folder())),
+            ("Отчёт о расходах (CSV)", "принтер", "отчёт расходы статистика csv цена",
+             lambda: (self.go("printer"), self.page["printer"].report_csv())),
+            ("Сохранить настройки в файл", "резервная копия", "резервная копия настройки бэкап экспорт",
+             lambda: (self.go("settings"), self.page["settings"].backup_save())),
+            ("Назад по разделам", "Alt+←", "назад история", lambda: self.nav_back()),
             ("Открыть файлы…", "Ctrl+O", "открыть файл", self.open_current),
             ("Редактировать PDF", "текст, подпись, таблица", "редактор подпись править", lambda: self.go("edit")),
             ("Тестовая страница цветов", "проверка сопел", "тест сопла полосы", lambda: self.go("printer")),
@@ -566,6 +590,8 @@ class MainWindow(QMainWindow):
         m = QMenu()
         m.addAction("Открыть PrintStudio", self.show_from_tray)
         m.addAction("Печать из буфера обмена", self.print_clipboard)
+        m.addAction("Повторить последнюю печать", lambda: (self.show_from_tray(), self.reprint_last()))
+        m.addAction("Очередь печати", lambda: (self.show_from_tray(), self.open_archive(0)))
         m.addSeparator()
         m.addAction("Выход", self.quit_app)
         self.tray.setContextMenu(m)
@@ -712,6 +738,7 @@ class MainWindow(QMainWindow):
             b.setIcon(icons3d.qicon(ic, 18) if core.settings().get("icons3d", True) else core.icon(ic, pal["text3"]))
         self.theme_b.setIcon(core.icon("sun" if core.is_dark() else "moon"))
         self.nav_ind.update()
+        extras.apply_scale()
         QTimer.singleShot(0, self.nav_ind.resnap)
         try:
             self.page["home"].restyle()
@@ -723,6 +750,9 @@ class MainWindow(QMainWindow):
             QWidget.update(w)
         self.update_status()
         self.ink_changed()
+        extras.install(self)
+        if core.settings().get("restore_page") and core.settings().get("last_page") in KEYS:
+            QTimer.singleShot(0, lambda: self.go(core.settings()["last_page"]))
 
     def ink_changed(self):
         from . import inklevel

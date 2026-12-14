@@ -92,6 +92,7 @@ class AnimTile(QWidget):
         self.hover = False
         self.flipped = False
         self._down = False
+        self.num = 0
 
     def sizeHint(self):
         from PySide6.QtCore import QSize
@@ -233,6 +234,13 @@ class AnimTile(QWidget):
         p.setFont(f)
         p.setPen(QColor(pal["text2"]))
         p.drawText(QRectF(x, 44, w - x - 12, h - 50), Qt.AlignLeft | Qt.AlignTop | Qt.TextWordWrap, self.sub)
+        if self.num and self.hover:
+            nb = QRectF(w - 28, h - 26, 18, 18)
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(pal["panel2"]))
+            p.drawRoundedRect(nb, 5, 5)
+            p.setPen(QColor(pal["text2"]))
+            p.drawText(nb, Qt.AlignCenter, str(self.num))
         if self.back and self.hover:
             dr = self._dots_rect().translated(-self.M, -self.M)
             p.setBrush(QColor(pal["panel2"]))
@@ -321,7 +329,8 @@ class NavIndicator(QWidget):
         if btn is None or not btn.isVisible():
             self.hide()
             return
-        g = btn.geometry()
+        from PySide6.QtCore import QPoint
+        g = QRect(btn.mapTo(self.parentWidget(), QPoint(0, 0)), btn.size())
         self.show()
         self.lower()
         if animate and on() and self.geometry().isValid() and self.width() > 0:
