@@ -113,7 +113,10 @@ class DocsPage(Page):
         pdf_b.clicked.connect(self.save_layout_pdf)
         self.print_b = button("Печать · Ctrl+P", primary=True)
         self.print_b.clicked.connect(self.do_print)
-        rp.foot.addWidget(hbox(pdf_b, self.print_b))
+        book_b = button("Как книжка…", tip="Листать документ разворотами — как будет выглядеть брошюра")
+        book_b.clicked.connect(self.show_book)
+        rp.foot.addWidget(hbox(book_b, pdf_b))
+        rp.foot.addWidget(self.print_b)
         root.addWidget(rp)
 
         self.mode.currentIndexChanged.connect(self.refresh)
@@ -376,6 +379,12 @@ class DocsPage(Page):
                               media=paper_chip_media(self.media_seg), eco=self.eco_t.isChecked())
         o.flip_short = self.mode.currentIndex() in (1, 3)
         return o
+
+    def show_book(self):
+        if not self.doc.page_count:
+            return
+        from .bookview import BookView
+        BookView(self.doc, self).exec()
 
     def do_print(self):
         sides = self.sides() if self.doc.page_count else []

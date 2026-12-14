@@ -148,7 +148,10 @@ def info():
         printer = ""
     return {"app": "PrintStudio", "api": API_VERSION, "version": core.APP_VERSION, "name": socket.gethostname(),
             "printer": printer, "ink": __import__("printstudio.inklevel", fromlist=["x"]).levels() or {}, "queue": q,
-            "print": bool(s.get("phone_print", True)), "base": os.path.basename(base_dir())}
+            "print": bool(s.get("phone_print", True)), "base": os.path.basename(base_dir()),
+            "theme": {"dark": bool(core.is_dark()), "accent": core.palette().get("accent", "#2F6FED")},
+            "presets": [{"name": p.get("name", ""), "page": p.get("page", "")} for p in s.get("presets", [])][:20],
+            "eco": bool(s.get("eco", False))}
 
 
 def queue_list():

@@ -258,6 +258,42 @@ def archive_search(q="", kind=None):
     return out
 
 
+def archive_reindex(limit=15):
+    """Достаёт текст из PDF архива, у которых его ещё нет (поиск по содержимому). Возвращает число обновлённых."""
+    items = archive_items()
+    n = 0
+    for it in items:
+        if n >= limit:
+            break
+        if it.get("text") or it.get("indexed"):
+            continue
+        p = it.get("pdf") or (it.get("source") if str(it.get("source", "")).lower().endswith(".pdf") else None)
+        it["indexed"] = True
+        if not p or not os.path.exists(p):
+            continue
+        try:
+            import fitz
+            with fitz.open(p) as d:
+                it["text"] = " ".join(pg.get_text() for pg in d)[:20000]
+            n += 1
+        except Exception:
+            pass
+    if n or any(it.get("indexed") for it in items):
+        _archive_save(items)
+    return n
+
+
+def archive_snippet(it, q, width=70):
+    """Кусочек текста вокруг найденного слова — показать, почему файл нашёлся."""
+    t = " ".join((it.get("text") or "").split())
+    for w in q.lower().split():
+        i = t.lower().find(w)
+        if i >= 0:
+            a = max(0, i - width // 2)
+            return ("…" if a else "") + t[a:a + width] + "…"
+    return ""
+
+
 def archive_file(it):
     """Лучший файл для повторной печати: исходный PDF/картинка, иначе копия в архиве."""
     s = it.get("source")

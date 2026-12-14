@@ -250,7 +250,11 @@ class HomePage(Page):
                  ("archive", "Архив", "Поиск по всем распечаткам и сканам", "archive",
                   [("Открыть архив", A["archive"]), ("Очередь", A["queue"])]),
                  ("mail", "Конверты и этикетки", "Адрес, наклейки на лист A4", "labels",
-                  [("Открыть", A["labels"])])]
+                  [("Открыть", A["labels"])]),
+                 ("study", "Шаблоны для уроков", "Словарь, карточки, ЭКГ-сетка, Корнелл", "lessons",
+                  [("Открыть", A["lessons"])]),
+                 ("edit", "Мои подписи и печати", "Ставятся на листы одним кликом", "signs",
+                  [("Открыть", A["signs"])])]
         self.tiles = {}
         for n, (ic, t, sub, key, back) in enumerate(tiles):
             tl = fx.AnimTile(ic, t, sub, back)
@@ -633,7 +637,20 @@ class ArchivePage(Page):
             info(self, f"Напечатано заданий: {n}.")
 
     # ---- архив
+    def reindex_archive(self):
+        try:
+            n = jobs.archive_reindex()
+            if n:
+                self.fill_archive()
+            if n >= 15:
+                QTimer.singleShot(1500, self.reindex_archive)
+        except Exception:
+            core.log_error("reindex")
+
     def fill_archive(self, *a):
+        if not getattr(self, "_reindex_started", False):
+            self._reindex_started = True
+            QTimer.singleShot(1200, self.reindex_archive)
         items = jobs.archive_search(self.search.text(), self.kind.currentData() or None)
         days = self.period.currentData() or 0
         if days:
@@ -644,10 +661,14 @@ class ArchivePage(Page):
             f = jobs.archive_file(it)
             t = time.strftime("%d.%m %H:%M", time.localtime(it["time"]))
             icon = file_thumb(f, 110) if f else QIcon()
+            sn = jobs.archive_snippet(it, self.search.text()) if self.search.text().strip() else ""
             w = QListWidgetItem(icon, f"{(it['title'] or '')[:40]}\n{t}")
+            if sn:
+                w.setToolTip("Найдено в тексте: " + sn)
             w.setData(Qt.UserRole, it)
             self.alist.addItem(w)
-        self.acount.setText(f"Найдено: {len(items)}" + (" (показаны первые 300)" if len(items) > 300 else ""))
+        self.acount.setText(f"Найдено: {len(items)}" + (" (показаны первые 300)" if len(items) > 300 else "")
+                            + (" · наведите курсор — увидите, где слово в тексте" if self.search.text().strip() and items else ""))
         size = 0
         for root_, _, files in os.walk(jobs.archive_dir()):
             for fn in files:

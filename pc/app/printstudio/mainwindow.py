@@ -167,6 +167,8 @@ class MainWindow(QMainWindow):
             "archive": lambda: self.open_archive(1), "open_files": self.route_files,
             "reprint_last": lambda: self.reprint_last(),
             "labels": lambda: self.open_labels(),
+            "lessons": lambda: self.open_lessons(),
+            "signs": lambda: self.open_signs(),
             "preset": self.apply_preset, "reprint": lambda it: reprint(it, self, self.route_files),
         }
         self.stack = QStackedWidget()
@@ -433,6 +435,11 @@ class MainWindow(QMainWindow):
              lambda: (self.go("printer"), self.page["printer"].report_csv())),
             ("Сохранить настройки в файл", "резервная копия", "резервная копия настройки бэкап экспорт",
              lambda: (self.go("settings"), self.page["settings"].backup_save())),
+            ("Шаблоны для уроков", "словарь, карточки, ЭКГ, Корнелл", "урок словарь карточки экг конспект корнелл майнд пропись",
+             lambda: self.open_lessons()),
+            ("Мои подписи и печати", "для документов", "подпись печать штамп", lambda: self.open_signs()),
+            ("Просмотр книжкой", "разворот за разворотом", "книжка брошюра разворот буклет",
+             lambda: (self.go("docs"), self.page["docs"].show_book())),
             ("Конверты и этикетки", "адрес, наклейки на лист A4", "конверт этикетка наклейка адрес стикер",
              lambda: self.open_labels()),
             ("Назад по разделам", "Alt+←", "назад история", lambda: self.nav_back()),
@@ -621,6 +628,14 @@ class MainWindow(QMainWindow):
             k = p.p_kind.findData(tpl)
             if k >= 0:
                 p.p_kind.setCurrentIndex(k)
+
+    def open_lessons(self):
+        from .lessons import LessonsDialog
+        LessonsDialog(self).exec()
+
+    def open_signs(self):
+        from .stamps import SignLibrary
+        SignLibrary(self).exec()
 
     def open_labels(self):
         from .labels import LabelsDialog

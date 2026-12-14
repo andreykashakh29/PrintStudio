@@ -98,6 +98,7 @@ async function connect(quiet) {
   try {
     info = await api('GET', 'info', null, 4000);
     state = 'on';
+    applyTheme();
   } catch (e) {
     if (e.auth) { state = 'auth'; }
     else {
@@ -463,8 +464,14 @@ function initSettings() {
 }
 function applyTheme() {
   const t = pref('theme', 'auto');
-  const dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
-  document.documentElement.classList.toggle('dark', dark);
+  const pt = (t === 'pc' && info && info.theme) ? info.theme : null;      // тема и цвет — как в PrintStudio на ПК
+  const dark = pt ? !!pt.dark : (t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches));
+  const root = document.documentElement;
+  root.classList.toggle('dark', dark);
+  if (pt && /^#[0-9a-fA-F]{6}$/.test(pt.accent || '')) {
+    root.style.setProperty('--acc', pt.accent);
+    root.style.setProperty('--acc2', pt.accent + (dark ? '33' : '1f'));
+  } else { root.style.removeProperty('--acc'); root.style.removeProperty('--acc2'); }
 }
 
 // ------------------------------------------------------------------ документ с камеры

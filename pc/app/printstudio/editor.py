@@ -3,7 +3,7 @@ import os, io
 from PySide6.QtCore import Qt, QRectF, QPointF, QSize, Signal, QTimer
 from PySide6.QtGui import (QPainter, QColor, QImage, QPixmap, QPen, QFont, QPainterPath, QBrush, QKeySequence,
                            QShortcut, QTextOption)
-from PySide6.QtWidgets import (QWidget, QHBoxLayout, QVBoxLayout, QGraphicsView, QGraphicsScene,
+from PySide6.QtWidgets import (QCheckBox, QWidget, QHBoxLayout, QVBoxLayout, QGraphicsView, QGraphicsScene,
                                QGraphicsRectItem, QGraphicsPixmapItem, QGraphicsItem, QListWidget, QListWidgetItem,
                                QPlainTextEdit, QDoubleSpinBox, QComboBox, QColorDialog, QButtonGroup, QPushButton,
                                QDialog, QLineEdit, QFrame, QLabel, QMenu)
@@ -280,8 +280,30 @@ class SignaturePad(QDialog):
         load.clicked.connect(self.load)
         ok = button("Вставить", primary=True)
         ok.clicked.connect(self.accept)
-        lay.addWidget(hbox(clr, load, None, ok))
+        mine = button("Мои подписи…", tip="Выбрать сохранённую подпись или печать")
+        mine.clicked.connect(self.pick_saved)
+        self.keep = QCheckBox("Запомнить в «Мои подписи»")
+        self.keep.setChecked(True)
+        lay.addWidget(hbox(clr, load, mine, None, self.keep, ok))
         self.loaded = None
+
+    def pick_saved(self):
+        from . import stamps
+        d = stamps.SignLibrary(self)
+        d.lst.itemDoubleClicked.connect(lambda it: (setattr(self, "loaded", QImage(it.data(Qt.UserRole))),
+                                                    self.keep.setChecked(False), d.accept(), self.accept()))
+        d.exec()
+
+    def done(self, r):
+        if r == QDialog.Accepted and self.loaded is None and self.keep.isChecked():
+            try:
+                from . import stamps
+                img = self.canvas.image()
+                if img is not None and not img.isNull():
+                    stamps.sign_save(img)
+            except Exception:
+                core.log_error("sign save")
+        super().done(r)
 
     def load(self):
         f = open_files(self, "Картинка подписи", IMG_FILTER)

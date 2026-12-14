@@ -876,9 +876,31 @@ class QuickPage(Page):
         self.sep_cb = toggle("Лист-разделитель перед каждым файлом")
         self.sep_cb.setToolTip("Отдельный лист с названием файла — удобно, когда печатаете пачку документов для разных людей")
         self.stamp_cb = toggle("Имя файла внизу каждого листа")
-        for w_ in (self.sep_cb, self.stamp_cb):
+        from . import stamps
+        self.qr_cb = toggle("QR-код на листе")
+        self.qr_cb.setToolTip("QR со ссылкой или текстом; если поле пустое — в код попадёт имя файла")
+        self.qr_text = QLineEdit()
+        self.qr_text.setPlaceholderText("https://… или текст (пусто — имя файла)")
+        self.qr_corner = combo(stamps.CORNERS)
+        self.qr_corner.setCurrentIndex(1)
+        self.sign_cb = combo(["Без подписи / печати"] + [n for n, _p in stamps.signs()])
+        self.sign_corner = combo(stamps.CORNERS)
+        self.sign_last = toggle("Подпись только на последнем листе файла", True)
+        sl = button("Мои подписи…", tip="Добавить или удалить подпись и печать")
+        sl.clicked.connect(self.edit_signs)
+        for w_ in (self.sep_cb, self.stamp_cb, self.qr_cb):
             rp.add(w_)
             w_.toggled.connect(lambda *_: (self.update_sum(), self.show_preview(self.list.currentRow())))
+        rp.add(self.qr_text)
+        rp.add(field("Где QR", self.qr_corner))
+        rp.add(field("Подпись / печать", self.sign_cb))
+        rp.add(field("Где подпись", self.sign_corner))
+        rp.add(self.sign_last)
+        rp.add(sl)
+        for w_ in (self.qr_corner, self.sign_cb, self.sign_corner):
+            w_.currentIndexChanged.connect(lambda *_: self.show_preview(self.list.currentRow()))
+        self.sign_last.toggled.connect(lambda *_: self.show_preview(self.list.currentRow()))
+        self.qr_text.editingFinished.connect(lambda: self.show_preview(self.list.currentRow()))
         self.copies = spin(1, 1, 99)
         rp.add(field("Копии", self.copies))
         rp.finish()
@@ -1064,7 +1086,28 @@ class QuickPage(Page):
             if self.stamp_cb.isChecked() and job["kind"] in ("pdf", "img", "txt"):
                 for pos in range(start, len(out)):
                     out[pos] = self._stamped(out[pos], os.path.basename(job["path"]))
+            if job["kind"] in ("pdf", "img", "txt") and len(out) > start:
+                from . import stamps
+                sp = None
+                if self.sign_cb.currentIndex() > 0:
+                    sp = dict(stamps.signs()).get(self.sign_cb.currentText())
+                qt = (self.qr_text.text().strip() or os.path.basename(job["path"])) if self.qr_cb.isChecked() else None
+                if sp or qt:
+                    for pos in range(start, len(out)):
+                        last = pos == len(out) - 1
+                        use_sign = sp if (last or not self.sign_last.isChecked()) else None
+                        out[pos] = stamps.overlay(out[pos], qr_text=qt, qr_corner=self.qr_corner.currentIndex(),
+                                                  sign_path=use_sign, sign_corner=self.sign_corner.currentIndex())
         return out
+
+    def edit_signs(self):
+        from . import stamps
+        stamps.SignLibrary(self).exec()
+        cur = self.sign_cb.currentText()
+        self.sign_cb.clear()
+        self.sign_cb.addItems(["Без подписи / печати"] + [n for n, _p in stamps.signs()])
+        i = self.sign_cb.findText(cur)
+        self.sign_cb.setCurrentIndex(max(0, i))
 
     @staticmethod
     def _sep_renderer(name, k, total, paper):
