@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>PrintStudio</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+  <!-- ===================== Главная ===================== -->
+  <section class="screen active" id="s-home">
+    <header class="top"><h1>PrintStudio</h1><button class="icon-btn" id="h-refresh" aria-label="Обновить" data-i="refresh"></button></header>
+    <div class="pc-card" id="pc-card"></div>
+    <div class="tiles">
+      <button class="tile" data-act="gallery"><span class="ti" data-i="image"></span><b>Фото</b><small>из галереи</small></button>
+      <button class="tile" data-act="files"><span class="ti" data-i="file"></span><b>Файлы</b><small>PDF, Word, любые</small></button>
+      <button class="tile" data-act="scan"><span class="ti" data-i="scan"></span><b>Документ</b><small>с камеры, как скан</small></button>
+      <button class="tile" data-act="photo"><span class="ti" data-i="camera"></span><b>Снять фото</b><small>и напечатать</small></button>
+    </div>
+    <h2 class="sec">Недавно отправлено</h2>
+    <div class="recent" id="recent"></div>
+  </section>
+
+  <!-- ===================== База ===================== -->
+  <section class="screen" id="s-base">
+    <header class="top"><h1>Общая база</h1>
+      <button class="icon-btn" id="b-upload" aria-label="Добавить" data-i="plus"></button>
+      <button class="icon-btn" id="b-refresh" aria-label="Обновить" data-i="refresh"></button></header>
+    <div class="crumbs" id="crumbs"></div>
+    <div class="grid" id="b-grid"></div>
+    <div class="selbar" id="selbar">
+      <span id="sel-n">0</span>
+      <button data-sel="print" data-i="printer">Печать</button>
+      <button data-sel="queue" data-i="queue">В очередь</button>
+      <button data-sel="download" data-i="download">Скачать</button>
+      <button data-sel="delete" data-i="trash">Удалить</button>
+      <button data-sel="cancel" data-i="x" aria-label="Отмена"></button>
+    </div>
+  </section>
+
+  <!-- ===================== Очередь ===================== -->
+  <section class="screen" id="s-queue">
+    <header class="top"><h1>Очередь на ПК</h1><button class="icon-btn" id="q-refresh" aria-label="Обновить" data-i="refresh"></button></header>
+    <div id="q-list"></div>
+    <button class="btn primary wide" id="q-print" data-i="printer">Напечатать очередь</button>
+    <p class="hint">Двусторонние задания печатаются только у компьютера — нужно переворачивать стопку.</p>
+  </section>
+
+  <!-- ===================== Настройки ===================== -->
+  <section class="screen" id="s-set">
+    <header class="top"><h1>Настройки</h1></header>
+    <div class="card" id="set-pc"></div>
+    <div class="card">
+      <h3>Подключить вручную</h3>
+      <p class="muted">Адрес показан в PrintStudio на ПК: «Удалённая печать» → «Телефон не находит компьютер?». Код можно не вводить — тогда подтвердите подключение на компьютере.</p>
+      <div class="row2"><label>Адрес<input id="m-host" inputmode="decimal" placeholder="192.168.1.20"></label>
+        <label class="narrow">Порт<input id="m-port" inputmode="numeric" value="8765"></label></div>
+      <label>Код<input id="m-code" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="не обязательно"></label>
+      <button class="btn wide" id="m-go">Подключить</button>
+    </div>
+    <div class="card">
+      <h3>По умолчанию</h3>
+      <label>Что делать с файлами<select id="d-action"></select></label>
+      <label>Как печатать фото<select id="d-tpl"></select></label>
+      <label>Тема<select id="d-theme"><option value="auto">Как в системе</option><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+    </div>
+    <div class="card about"><b>PrintStudio для Android</b><span id="ver"></span>
+      <p class="muted">Работает в паре с PrintStudio на компьютере (версия 7.9 и новее). Без компьютера — печать прямо с телефона через службу печати Android (Canon PRINT или встроенную).</p></div>
+  </section>
+
+  <nav class="tabs" id="tabs">
+    <button data-tab="home" class="on"><span data-i="home"></span>Главная</button>
+    <button data-tab="base"><span data-i="folder"></span>База</button>
+    <button data-tab="queue"><span data-i="queue"></span>Очередь<i class="badge" id="q-badge"></i></button>
+    <button data-tab="set"><span data-i="settings"></span>Настройки</button>
+  </nav>
+</div>
+
+<!-- ===================== Отправка ===================== -->
+<div class="sheet" id="send">
+  <div class="sheet-body">
+    <header class="sheet-top"><button class="icon-btn" data-close="send" data-i="x" aria-label="Закрыть"></button><h2 id="send-title">Отправить</h2><span></span></header>
+    <div class="thumbs" id="send-thumbs"></div>
+    <h4>Что сделать</h4>
+    <div class="seg" id="send-action"></div>
+    <div id="send-dir" class="muted small"></div>
+    <div id="send-print-opts">
+      <h4>Как печатать</h4>
+      <div class="chips" id="send-tpl"></div>
+      <div class="row-opts">
+        <div class="stepper"><button id="cp-minus">−</button><span id="cp">1</span><button id="cp-plus">+</button><small>копии</small></div>
+        <label class="switch"><input type="checkbox" id="send-gray"><i></i>Ч/Б</label>
+      </div>
+    </div>
+    <button class="btn primary wide big" id="send-go"></button>
+  </div>
+</div>
+
+<!-- ===================== Документ с камеры ===================== -->
+<div class="editor" id="editor">
+  <header class="ed-top"><button class="icon-btn light" id="ed-close" data-i="x" aria-label="Закрыть"></button>
+    <span id="ed-title">Страница 1</span><button class="icon-btn light" id="ed-rot" data-i="rotate" aria-label="Повернуть"></button></header>
+  <div class="ed-stage" id="ed-stage"><canvas id="ed-canvas"></canvas><svg id="ed-svg"></svg></div>
+  <div class="ed-pages" id="ed-pages"></div>
+  <div class="seg dark" id="ed-filter">
+    <button data-f="bw" class="on">Документ</button><button data-f="gray">Серый</button><button data-f="color">Цвет</button><button data-f="orig">Как есть</button>
+  </div>
+  <div class="ed-actions">
+    <button class="btn ghost" id="ed-more" data-i="plus">Ещё страница</button>
+    <button class="btn primary" id="ed-done" data-i="check">Готово</button>
+  </div>
+</div>
+
+<!-- ===================== Диалоги ===================== -->
+<div class="modal" id="modal"><div class="modal-box" id="modal-box"></div></div>
+<div class="toast" id="toast"></div>
+<div class="busy" id="busy"><div class="busy-box"><div class="spin"></div><div id="busy-text">…</div><div class="bar"><i id="busy-bar"></i></div></div></div>
+
+<script src="icons.js"></script>
+<script src="scan.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
