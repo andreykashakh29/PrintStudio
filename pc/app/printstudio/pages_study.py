@@ -862,7 +862,7 @@ class StudyPage(Page):
                 t = "\n".join(pg.get_text() for pg in fitz.open(pdf))
                 if len(t.strip()) < 50:
                     from . import offline
-                    t = offline.ocr_pdf_text(pdf) if hasattr(offline, "ocr_pdf_text") else t
+                    t = (offline.ocr_pdf_text(pdf) or t) if offline.ocr_available() else t
             self.t_src.setPlainText(t.strip())
             if self.t_title.text() in ("", "Тест"):
                 self.t_title.setText("Тест: " + os.path.splitext(os.path.basename(p))[0][:50])

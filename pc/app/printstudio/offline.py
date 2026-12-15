@@ -42,6 +42,20 @@ def ocr_pdf_bytes(im, dpi=300, lang="rus+eng"):
     return pix.pdfocr_tobytes(compress=True, language=lang, tessdata=TESSDATA)
 
 
+def ocr_pdf_text(path, dpi=200, max_pages=40, lang="rus+eng"):
+    """Текст сканированного PDF: каждая страница рендерится в картинку и распознаётся."""
+    import fitz
+    from PIL import Image
+    out = []
+    with fitz.open(path) as doc:
+        for pg in list(doc)[:max_pages]:
+            pix = pg.get_pixmap(dpi=dpi)
+            im = Image.frombytes("RGB", (pix.width, pix.height), pix.samples) if pix.n < 4 else \
+                Image.frombytes("RGBA", (pix.width, pix.height), pix.samples)
+            out.append(ocr_pil(im, lang))
+    return "\n\n".join(t for t in out if t.strip())
+
+
 def ocr_qimage(q):
     return ocr_pil(core.qimage_to_pil(q))
 
