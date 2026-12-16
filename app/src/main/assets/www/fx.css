@@ -18,7 +18,8 @@ body::before{content:"";position:fixed;inset:-20% -30% auto;height:70%;pointer-e
 
 /* стеклянные шапка и вкладки */
 .top{background:color-mix(in srgb,var(--bg) 78%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5);
-  margin:0 -16px;padding-left:16px;padding-right:16px}
+  margin:0 -16px;padding-left:16px;padding-right:16px;
+  -webkit-mask-image:linear-gradient(#000 78%,transparent);mask-image:linear-gradient(#000 78%,transparent)}
 .top h1{font-size:26px;letter-spacing:-.4px}
 #s-home .top h1{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
 .tabs{background:color-mix(in srgb,var(--panel) 80%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);
