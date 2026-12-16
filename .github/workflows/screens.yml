@@ -1,0 +1,25 @@
+name: Screenshots (design branches)
+
+# Снимки экрана для проверки дизайна. Запускается только на ветках design/** и не собирает APK.
+on:
+  push:
+    branches: [ 'design/**' ]
+
+permissions:
+  contents: write
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - run: python .github/screens/shot.py app/src/main/assets/www shots
+      - name: Снимки в отдельную ветку screens/<ветка>
+        shell: bash
+        run: |
+          br="screens/${GITHUB_REF_NAME#design/}"
+          rm -rf shots/vid; mkdir /tmp/pub && cp -r shots/* /tmp/pub/ && cd /tmp/pub
+          git init -q && git checkout -q -b "$br" && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "снимки ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" "$br"
