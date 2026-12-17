@@ -3,6 +3,7 @@ package app.printstudio.mobile
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
@@ -22,10 +23,18 @@ class MainActivity : Activity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = Color.parseColor("#F4F6FA")
-        if (Build.VERSION.SDK_INT >= 23) window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        // цвет фона до загрузки интерфейса — как в прошлый раз (без белой вспышки в тёмной теме)
+        val saved = getSharedPreferences("printstudio", 0).getString("_bars", null)?.split("|")
+        val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val dark = saved?.getOrNull(1)?.toBoolean() ?: night
+        val bg = try { Color.parseColor(saved?.getOrNull(0) ?: if (dark) "#0A0B12" else "#F3F4FA") } catch (e: Exception) { Color.parseColor("#F3F4FA") }
+        window.statusBarColor = bg
+        window.navigationBarColor = bg
+        var flags = 0
+        if (!dark) flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        window.decorView.systemUiVisibility = flags
         web = WebView(this)
-        web.setBackgroundColor(Color.parseColor("#F4F6FA"))
+        web.setBackgroundColor(bg)
         setContentView(web)
         val s = web.settings
         s.javaScriptEnabled = true
@@ -81,6 +90,11 @@ class MainActivity : Activity() {
             }
         }
         i.action = null
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        bridge.onSysTheme()
     }
 
     @Deprecated("Deprecated in Java")

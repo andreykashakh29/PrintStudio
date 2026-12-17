@@ -39,5 +39,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.0.${{ github.run_number }}"
-          gh release create "$TAG" PrintStudio.apk --title "PrintStudio $TAG" --notes "Сборка №${{ github.run_number }}. Скачайте PrintStudio.apk и установите." --latest
+          TAG="v2.0.${{ github.run_number }}"
+          gh release create "$TAG" PrintStudio.apk --title "PrintStudio $TAG" --notes "PrintStudio для Android 2.0, сборка №${{ github.run_number }}. Скачайте PrintStudio.apk и установите поверх старой версии." --latest

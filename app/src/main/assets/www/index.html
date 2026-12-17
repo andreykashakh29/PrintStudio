@@ -4,30 +4,45 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>PrintStudio</title>
-<link rel="stylesheet" href="app.css">
-<link rel="stylesheet" href="fx.css">
+<link rel="stylesheet" href="theme.css">
 </head>
 <body>
+<!-- фон: мягкое «северное сияние» -->
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+
 <div id="app">
   <!-- ===================== Главная ===================== -->
-  <section class="screen active" id="s-home">
-    <header class="top"><h1>PrintStudio</h1><button class="icon-btn" id="h-refresh" aria-label="Обновить" data-i="refresh"></button></header>
-    <div class="pc-card" id="pc-card"></div>
+  <section class="screen active" id="s-home" data-ptr="home">
+    <header class="top">
+      <div class="hello"><small id="hello"></small><h1>PrintStudio</h1></div>
+      <button class="icon-btn" id="h-refresh" aria-label="Обновить" data-i="refresh"></button>
+    </header>
+    <div class="hero" id="pc-card"></div>
     <div class="tiles">
-      <button class="tile" data-act="gallery"><span class="ti" data-i="image"></span><b>Фото</b><small>из галереи</small></button>
-      <button class="tile" data-act="files"><span class="ti" data-i="file"></span><b>Файлы</b><small>PDF, Word, любые</small></button>
-      <button class="tile" data-act="scan"><span class="ti" data-i="scan"></span><b>Документ</b><small>с камеры, как скан</small></button>
-      <button class="tile" data-act="photo"><span class="ti" data-i="camera"></span><b>Снять фото</b><small>и напечатать</small></button>
+      <button class="tile" data-act="gallery"><span class="clay" data-c="image"></span><b>Фото</b><small>из галереи</small></button>
+      <button class="tile" data-act="files"><span class="clay" data-c="file"></span><b>Файлы</b><small>PDF, Word, любые</small></button>
+      <button class="tile" data-act="scan"><span class="clay" data-c="scan"></span><b>Документ</b><small>с камеры, как скан</small></button>
+      <button class="tile" data-act="photo"><span class="clay" data-c="camera"></span><b>Снять фото</b><small>и сразу печать</small></button>
     </div>
-    <h2 class="sec">Недавно отправлено</h2>
+    <div class="quick" id="quick">
+      <button data-q="link" data-i="link">Страница по ссылке</button>
+      <button data-q="qr" data-i="qr">Подключить по QR</button>
+      <button data-q="queue" data-i="queue">Печать очереди</button>
+    </div>
+    <div id="pc-hist-wrap" hidden>
+      <h2 class="sec">Последнее на компьютере <small id="pc-today"></small></h2>
+      <div class="carousel" id="pc-hist"></div>
+    </div>
+    <h2 class="sec">Отправлено с телефона <button class="link-btn" id="rec-clear" hidden>Очистить</button></h2>
     <div class="recent" id="recent"></div>
   </section>
 
   <!-- ===================== База ===================== -->
-  <section class="screen" id="s-base">
+  <section class="screen" id="s-base" data-ptr="base">
     <header class="top"><h1>Общая база</h1>
-      <button class="icon-btn" id="b-upload" aria-label="Добавить" data-i="plus"></button>
-      <button class="icon-btn" id="b-refresh" aria-label="Обновить" data-i="refresh"></button></header>
+      <button class="icon-btn" id="b-view" aria-label="Вид" data-i="grid"></button>
+      <button class="icon-btn accent" id="b-upload" aria-label="Добавить" data-i="plus"></button></header>
+    <div class="search"><span data-i="search"></span><input id="b-search" type="search" placeholder="Поиск в папке" autocomplete="off"><button id="b-sort" data-i="sort" aria-label="Порядок"></button></div>
     <div class="crumbs" id="crumbs"></div>
     <div class="grid" id="b-grid"></div>
     <div class="selbar" id="selbar">
@@ -41,41 +56,77 @@
   </section>
 
   <!-- ===================== Очередь ===================== -->
-  <section class="screen" id="s-queue">
+  <section class="screen" id="s-queue" data-ptr="queue">
     <header class="top"><h1>Очередь на ПК</h1><button class="icon-btn" id="q-refresh" aria-label="Обновить" data-i="refresh"></button></header>
+    <div class="q-sum" id="q-sum"></div>
     <div id="q-list"></div>
-    <button class="btn primary wide" id="q-print" data-i="printer">Напечатать очередь</button>
-    <p class="hint">Двусторонние задания печатаются только у компьютера — нужно переворачивать стопку.</p>
+    <button class="btn primary wide big" id="q-print" data-i="printer">Напечатать очередь</button>
+    <p class="hint">Смахните задание влево, чтобы убрать его. Двусторонние задания печатаются только у компьютера — нужно переворачивать стопку.</p>
   </section>
 
   <!-- ===================== Настройки ===================== -->
   <section class="screen" id="s-set">
     <header class="top"><h1>Настройки</h1></header>
     <div class="card" id="set-pc"></div>
+
+    <h2 class="sec">Оформление</h2>
     <div class="card">
-      <h3>Подключить вручную</h3>
-      <p class="muted">Адрес показан в PrintStudio на ПК: «Удалённая печать» → «Телефон не находит компьютер?». Код можно не вводить — тогда подтвердите подключение на компьютере.</p>
+      <div class="themes" id="d-theme">
+        <button data-t="auto"><i class="tp auto"></i>Авто</button>
+        <button data-t="light"><i class="tp light"></i>Светлая</button>
+        <button data-t="dark"><i class="tp dark"></i>Тёмная</button>
+        <button data-t="pc"><i class="tp pc"></i>Как на ПК</button>
+      </div>
+      <div class="swatches" id="d-accent"></div>
+      <label class="row"><span><b>Анимации</b><small>Плавные переходы, волны, конфетти</small></span><span class="switch"><input type="checkbox" id="d-motion"><i></i></span></label>
+      <label class="row"><span><b>Вибрация</b><small>Отклик при нажатиях и после печати</small></span><span class="switch"><input type="checkbox" id="d-haptic"><i></i></span></label>
+    </div>
+
+    <h2 class="sec">По умолчанию</h2>
+    <div class="card">
+      <label>Что делать с файлами<select id="d-action"></select></label>
+      <label>Как печатать фото<select id="d-tpl"></select></label>
+    </div>
+
+    <h2 class="sec">Подключить вручную</h2>
+    <div class="card">
+      <p class="muted small">Адрес показан в PrintStudio на ПК: «Удалённая печать» → «Телефон не находит компьютер?». Проще всего — отсканировать QR-код с экрана компьютера.</p>
+      <button class="btn wide" id="m-qr" data-i="qr">Сканировать QR-код</button>
       <div class="row2"><label>Адрес<input id="m-host" inputmode="decimal" placeholder="192.168.1.20"></label>
         <label class="narrow">Порт<input id="m-port" inputmode="numeric" value="8765"></label></div>
       <label>Код<input id="m-code" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="не обязательно"></label>
       <button class="btn wide" id="m-go">Подключить</button>
     </div>
-    <div class="card">
-      <h3>По умолчанию</h3>
-      <label>Что делать с файлами<select id="d-action"></select></label>
-      <label>Как печатать фото<select id="d-tpl"></select></label>
-      <label>Тема<select id="d-theme"><option value="auto">Как в системе</option><option value="light">Светлая</option><option value="dark">Тёмная</option><option value="pc">Как на компьютере</option></select></label>
+
+    <h2 class="sec">Прочее</h2>
+    <div class="card list">
+      <button class="row" id="s-intro"><span data-i="sparkle"></span><span><b>Показать знакомство</b><small>Короткий тур по приложению</small></span></button>
+      <button class="row" id="s-clear"><span data-i="trash"></span><span><b>Очистить историю отправок</b><small>Список на главной</small></span></button>
+      <button class="row" id="s-src"><span data-i="code"></span><span><b>Исходный код</b><small>github.com/andreykashakh29/PrintStudio</small></span></button>
     </div>
-    <div class="card about"><b>PrintStudio для Android</b><span id="ver"></span>
-      <p class="muted">Работает в паре с PrintStudio на компьютере (версия 7.9 и новее). Без компьютера — печать прямо с телефона через службу печати Android (Canon PRINT или встроенную).</p></div>
+    <div class="about"><div class="logo-sm"></div><b>PrintStudio для Android</b><span id="ver"></span>
+      <p class="muted small">Работает в паре с PrintStudio на компьютере. Без компьютера — печать прямо с телефона через службу печати Android (Canon PRINT или встроенную).</p></div>
   </section>
 
+  <!-- плавающая панель вкладок с кнопкой «+» -->
   <nav class="tabs" id="tabs">
     <button data-tab="home" class="on"><span data-i="home"></span>Главная</button>
     <button data-tab="base"><span data-i="folder"></span>База</button>
+    <button class="fab" id="fab" aria-label="Напечатать"><span data-i="plus"></span></button>
     <button data-tab="queue"><span data-i="queue"></span>Очередь<i class="badge" id="q-badge"></i></button>
     <button data-tab="set"><span data-i="settings"></span>Настройки</button>
   </nav>
+  <div class="ptr" id="ptr"><i></i></div>
+</div>
+
+<!-- ===================== Меню «+» ===================== -->
+<div class="fab-menu" id="fab-menu">
+  <div class="fab-items">
+    <button data-act="gallery"><span class="clay" data-c="image"></span>Фото</button>
+    <button data-act="files"><span class="clay" data-c="file"></span>Файлы</button>
+    <button data-act="scan"><span class="clay" data-c="scan"></span>Документ</button>
+    <button data-act="photo"><span class="clay" data-c="camera"></span>Снимок</button>
+  </div>
 </div>
 
 <!-- ===================== Отправка ===================== -->
@@ -113,14 +164,35 @@
   </div>
 </div>
 
+<!-- ===================== Знакомство ===================== -->
+<div class="onb" id="onb">
+  <div class="onb-track" id="onb-track">
+    <div class="onb-slide"><div class="onb-art" data-art="print"></div><h2>Печать в одно касание</h2><p>Фото, PDF и документы — с телефона прямо на ваш Canon. Или поделитесь файлом из любого приложения.</p></div>
+    <div class="onb-slide"><div class="onb-art" data-art="base"></div><h2>Общая база с компьютером</h2><p>Файлы с телефона и ПК в одной папке. Очередь печати, история и повтор — всё под рукой.</p></div>
+    <div class="onb-slide"><div class="onb-art" data-art="scan"></div><h2>Сканер документов</h2><p>Снимите лист — приложение само найдёт края, выровняет и сделает его как из сканера.</p></div>
+  </div>
+  <div class="onb-foot"><div class="dots" id="onb-dots"><i class="on"></i><i></i><i></i></div>
+    <button class="btn primary big" id="onb-next">Дальше</button><button class="link-btn" id="onb-skip">Пропустить</button></div>
+</div>
+
+<!-- ===================== Готово (анимация) ===================== -->
+<div class="done" id="done"><canvas id="confetti"></canvas>
+  <div class="done-box"><div class="done-art" id="done-art"></div><h3 id="done-title">Готово</h3><p id="done-sub"></p></div>
+</div>
+
+<!-- ===================== Заставка ===================== -->
+<div class="splash" id="splash"><div class="splash-logo"></div><b>PrintStudio</b></div>
+
 <!-- ===================== Диалоги ===================== -->
 <div class="modal" id="modal"><div class="modal-box" id="modal-box"></div></div>
 <div class="toast" id="toast"></div>
-<div class="busy" id="busy"><div class="busy-box"><div class="spin"></div><div id="busy-text">…</div><div class="bar"><i id="busy-bar"></i></div></div></div>
+<div class="busy" id="busy"><div class="busy-box"><div class="ring" id="busy-ring"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20"/><circle class="v" cx="24" cy="24" r="20"/></svg><b id="busy-pct"></b></div><div id="busy-text">…</div><div class="bar"><i id="busy-bar"></i></div></div></div>
 
 <script src="icons.js"></script>
+<script src="art.js"></script>
 <script src="scan.js"></script>
-<script src="app.js"></script>
+<script src="vendor/jsqr.min.js" defer></script>
 <script src="fx.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

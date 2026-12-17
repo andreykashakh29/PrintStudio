@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QMessageBox, QApplication
 
 IS_WIN = sys.platform.startswith("win")
 APP_NAME = "PrintStudio"
-APP_VERSION = "8.7"
+APP_VERSION = "8.8"
 
 # ----------------------------------------------------------------- пути и настройки
 def data_dir():

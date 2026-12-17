@@ -16,6 +16,9 @@ import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.util.Base64
+import android.content.res.Configuration
+import android.view.HapticFeedbackConstants
+import android.view.View
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.widget.Toast
@@ -93,6 +96,51 @@ class Bridge(private val act: Activity, private val web: WebView) {
     } catch (e: Exception) {
         ""
     }
+
+    /** Отклик вибрацией: tap, tick, long, success, error. Не требует разрешений. */
+    @JavascriptInterface
+    fun haptic(kind: String) {
+        act.runOnUiThread {
+            val c = when (kind) {
+                "tick" -> if (Build.VERSION.SDK_INT >= 27) HapticFeedbackConstants.KEYBOARD_PRESS else HapticFeedbackConstants.VIRTUAL_KEY
+                "long" -> HapticFeedbackConstants.LONG_PRESS
+                "success" -> if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.LONG_PRESS
+                "error" -> if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.REJECT else HapticFeedbackConstants.LONG_PRESS
+                else -> HapticFeedbackConstants.VIRTUAL_KEY
+            }
+            try {
+                web.performHapticFeedback(c)
+            } catch (e: Exception) {
+            }
+        }
+    }
+
+    /** Цвет строки состояния и навигации под тему приложения. */
+    @JavascriptInterface
+    fun setBars(color: String, dark: Boolean) {
+        act.runOnUiThread {
+            try {
+                val c = Color.parseColor(color)
+                act.window.statusBarColor = c
+                act.window.navigationBarColor = c
+                web.setBackgroundColor(c)
+                var f = act.window.decorView.systemUiVisibility
+                f = if (dark) f and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv() else f or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+                if (Build.VERSION.SDK_INT >= 26)
+                    f = if (dark) f and View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR.inv() else f or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+                act.window.decorView.systemUiVisibility = f
+                prefs.edit().putString("_bars", "$color|$dark").apply()
+            } catch (e: Exception) {
+            }
+        }
+    }
+
+    /** Включена ли тёмная тема в системе (WebView сам это не всегда сообщает). */
+    @JavascriptInterface
+    fun sysDark(): Boolean =
+        (act.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+
+    fun onSysTheme() = js("App.onSysTheme && App.onSysTheme()")
 
     @JavascriptInterface
     fun toast(msg: String) {

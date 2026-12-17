@@ -578,8 +578,36 @@ class MainWindow(QMainWindow):
         import json
         from . import remote
         it = json.loads(intent)
+        if it.get("action") == "queue_remove":            # телефон убрал задания из очереди
+            for jid in it.get("ids", []):
+                jobs.queue_remove(jid)
+            self.statusBar().showMessage(f"Телефон убрал из очереди: {len(it.get('ids', []))}", 6000)
+            return
+        if it.get("action") == "reprint_id":              # «Напечатать снова» из истории на телефоне
+            self.phone_reprint(it.get("id"), int(it.get("copies") or 1))
+            return
         remote.hub().command(it, "Телефон (голос)",
                              lambda msg: self.statusBar().showMessage("Голосовая команда: " + msg.replace("\n", " · "), 8000))
+
+    def phone_reprint(self, aid, copies):
+        from .base import archive_item
+        item = archive_item(aid)
+        if not item:
+            return
+        pdf = item.get("pdf")
+        if pdf and os.path.exists(pdf):
+            n, render, doc = jobs.pdf_renderer(pdf)
+            o = jobs.dict_to_opts(item.get("opts") or {}) if item.get("opts") else core.PrintOptions()
+            o.no_archive = True
+            o.duplex = False
+            o.copies = max(1, copies)
+            core.print_pages(n, render, o, None)
+            self.statusBar().showMessage(f"Телефон: напечатано снова — {item.get('title', '')}", 8000)
+            return
+        f = jobs.archive_file(item)
+        if f:
+            from . import remote
+            remote.hub().submit([f], {"action": "print", "copies": copies}, "Телефон")
 
     def phone_job(self, path, opts):
         import json

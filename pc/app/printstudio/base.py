@@ -4,7 +4,7 @@ import os, io, json, time, socket, shutil, threading, hashlib, urllib.parse
 
 from . import core
 
-API_VERSION = 1
+API_VERSION = 2
 DISCOVERY_PORT = 48765
 DISCOVERY_ASK = b"PRINTSTUDIO?"
 FROM_PHONE = "С телефона"
@@ -151,7 +151,36 @@ def info():
             "print": bool(s.get("phone_print", True)), "base": os.path.basename(base_dir()),
             "theme": {"dark": bool(core.is_dark()), "accent": core.palette().get("accent", "#2F6FED")},
             "presets": [{"name": p.get("name", ""), "page": p.get("page", "")} for p in s.get("presets", [])][:20],
-            "eco": bool(s.get("eco", False))}
+            "eco": bool(s.get("eco", False)), "today": today_pages(), "history": history()}
+
+
+def today_pages():
+    """Сколько страниц напечатано сегодня (по архиву)."""
+    try:
+        from . import jobs
+        t0 = time.mktime(time.localtime()[:3] + (0, 0, 0, 0, 0, -1))
+        return sum(int(it.get("pages") or 0) * max(1, int(it.get("copies") or 1))
+                   for it in jobs.archive_items() if it.get("kind") == "print" and it.get("time", 0) >= t0)
+    except Exception:
+        return 0
+
+
+def history(n=10):
+    """Последние записи архива для телефона: печать снова одним касанием."""
+    try:
+        from . import jobs
+        out = []
+        for it in jobs.archive_items()[:n]:
+            out.append({"id": it.get("id"), "title": it.get("title") or "Без названия", "time": int(it.get("time", 0)),
+                        "kind": it.get("kind", "print"), "pages": int(it.get("pages") or 0)})
+        return out
+    except Exception:
+        return []
+
+
+def archive_item(aid):
+    from . import jobs
+    return next((it for it in jobs.archive_items() if str(it.get("id")) == str(aid)), None)
 
 
 def queue_list():
@@ -349,6 +378,21 @@ class Api:
         with open(p, "rb") as f:
             shutil.copyfileobj(f, h.wfile, 1 << 16)
 
+    def get_athumb(self, h, q):
+        """Миниатюра записи архива (сохранённые листы или исходный файл)."""
+        from . import jobs
+        it = archive_item(q.get("id", ""))
+        if not it:
+            raise FileNotFoundError
+        p = it.get("pdf") if it.get("pdf") and os.path.isfile(it.get("pdf")) else jobs.archive_file(it)
+        if not p or not os.path.isfile(p):
+            raise FileNotFoundError
+        data = thumbnail(p, int(q.get("s", 280)))
+        if data is None:
+            self.err(h, 415, "нет миниатюры")
+            return
+        self.send(h, 200, data, "image/jpeg", {"Cache-Control": "max-age=86400"})
+
     def get_queue(self, h, q):
         self.send(h, 200, {"jobs": queue_list()})
 
@@ -414,6 +458,24 @@ class Api:
     def post_delete(self, h, q):
         d = self.body_json(h)
         self.send(h, 200, {"ok": True, "deleted": delete(d.get("files", []))})
+
+    def post_queue_remove(self, h, q):
+        d = self.body_json(h)
+        ids = [str(x) for x in d.get("ids", [])][:100]
+        self.srv.bridge.command.emit(json.dumps({"action": "queue_remove", "ids": ids}))
+        self.send(h, 200, {"ok": True})
+
+    def post_reprint(self, h, q):
+        if not core.settings().get("phone_print", True):
+            self.err(h, 403, "печать с телефона выключена в программе")
+            return
+        d = self.body_json(h)
+        if not archive_item(d.get("id", "")):
+            self.err(h, 404, "запись не найдена в архиве")
+            return
+        copies = max(1, min(50, int(d.get("copies") or 1)))
+        self.srv.bridge.command.emit(json.dumps({"action": "reprint_id", "id": str(d["id"]), "copies": copies}))
+        self.send(h, 200, {"ok": True})
 
     def post_queue_print(self, h, q):
         if not core.settings().get("phone_print", True):
